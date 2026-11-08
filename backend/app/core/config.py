@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Annotated
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -12,7 +12,8 @@ class Settings(BaseSettings):
 
     database_url: str
     redis_url: str
-    jwt_secret: str
+    # HS256 key: at least 32 bytes (RFC 7518, section 3.2).
+    jwt_secret: Annotated[str, Field(min_length=32)]
     centrifugo_api_url: str
     centrifugo_api_key: str
     centrifugo_token_secret: str

@@ -7,7 +7,7 @@
 | ID | Этап | Разделы SPEC | Зависит от | Статус |
 |---|---|---|---|---|
 | [TASK-001](TASK-001-skeleton.md) | Каркас: монорепозиторий, compose (с Redis), кэш-модуль, пустые backend и frontend, Alembic, CI, `/healthz` | 2, 9 | — | DONE |
-| [TASK-002](TASK-002-auth.md) | Регистрация, вход, refresh и logout, защита маршрутов на фронте | 3, 4, 8 | 001 | TODO |
+| [TASK-002](TASK-002-auth.md) | Регистрация, вход, refresh и logout, защита маршрутов на фронте | 3, 4, 8 | 001 | DONE |
 | [TASK-003](TASK-003-questions-catalog.md) | Вопросы трёх типов, категории, тэги, редактор вопроса | 3, 4, 7 | 002 | TODO |
 | [TASK-004](TASK-004-quizzes.md) | Тесты (quizzes), порядок вопросов, кабинет | 3, 4, 7 | 003 | TODO |
 | [TASK-005](TASK-005-library.md) | Публикация, библиотека, фильтры, копирование | 4, 7, 8 | 004 | TODO |

@@ -1,16 +1,15 @@
 import asyncio
 from collections.abc import AsyncIterator
-from typing import Any
 
 import pytest
 from pydantic import BaseModel
 from redis.asyncio import Redis
-from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import cache_keys, db
 from app.core.cache import Cache, bump_after_commit, invalidate_after_commit
 from app.core.config import Settings
+from tests.fakes import FailingRedis
 
 KEY = "test:item"
 
@@ -30,13 +29,6 @@ class CountingLoader:
         if self.delay_s:
             await asyncio.sleep(self.delay_s)  # simulates a slow database read
         return Item(id=1, title="from-db")
-
-
-class FailingRedis(Redis):
-    """Redis client whose every command fails, as if the server were down."""
-
-    async def execute_command(self, *args: Any, **options: Any) -> Any:
-        raise RedisConnectionError("redis is down")
 
 
 @pytest.fixture

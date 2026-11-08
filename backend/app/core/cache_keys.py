@@ -11,3 +11,7 @@ def library_version() -> str:
 
 def user_questions_version(user_id: int) -> str:
     return f"user:{user_id}:questions:ver"
+
+
+def user_profile(user_id: object) -> str:
+    return f"user:{user_id}:profile"

@@ -1,15 +1,21 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from app.core import health
 from app.core.cache import Cache
+from app.core.clock import SystemClock
 from app.core.config import Settings, get_settings
 from app.core.db import create_engine, create_sessionmaker
+from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
+from app.modules.auth import router as auth_router
+from app.modules.users import router as users_router
+
+API_PREFIX = "/api/v1"
 
 
 async def shutdown(app: FastAPI) -> None:
@@ -32,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessionmaker = create_sessionmaker(app.state.engine)
     app.state.redis = Redis.from_url(settings.redis_url, socket_timeout=1.0)
     app.state.cache = Cache(app.state.redis)
+    app.state.clock = SystemClock()
 
     app.add_middleware(
         CORSMiddleware,
@@ -40,5 +47,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    register_error_handlers(app)
     app.include_router(health.router)
+
+    api = APIRouter(prefix=API_PREFIX)
+    api.include_router(auth_router.router)
+    api.include_router(users_router.router)
+    app.include_router(api)
     return app

@@ -2,3 +2,13 @@
 /code-by-ai-example/CLAUDE.md
 /code-by-ai-example/PROMPTS.md
 .idea
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+frontend/dist/

@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          sed -i "s/^UID=.*/UID=$(id -u)/; s/^GID=.*/GID=$(id -g)/" .env
+
+      - name: Install docker-compose
+        run: |
+          sudo curl -fsSL \
+            "https://github.com/docker/compose/releases/download/v2.40.3/docker-compose-linux-x86_64" \
+            -o /usr/local/bin/docker-compose
+          sudo chmod +x /usr/local/bin/docker-compose
+          docker-compose version
+
+      - name: Build images
+        run: docker-compose build
+
+      - name: Backend lint
+        run: docker-compose run --rm --no-deps backend ruff check .
+
+      - name: Backend format
+        run: docker-compose run --rm --no-deps backend ruff format --check .
+
+      - name: Backend types
+        run: docker-compose run --rm --no-deps backend mypy app
+
+      - name: Backend tests
+        run: docker-compose run --rm backend pytest
+
+      - name: Migrations apply
+        run: docker-compose run --rm backend alembic upgrade head
+
+      - name: Frontend lint
+        run: docker-compose run --rm --no-deps frontend npm run lint
+
+      - name: Frontend types
+        run: docker-compose run --rm --no-deps frontend npm run typecheck
+
+      - name: Frontend tests
+        run: docker-compose run --rm --no-deps frontend npm test
+
+      - name: Stack starts
+        run: |
+          docker-compose up -d --wait postgres redis
+          docker-compose up -d
+          for i in $(seq 1 30); do
+            curl -fsS localhost:8080/healthz && break
+            sleep 2
+          done
+          curl -fsS localhost:8080/readyz
+          curl -fsS localhost:5173 > /dev/null
+
+      - name: Logs on failure
+        if: failure()
+        run: docker-compose logs --no-color
+
+      - name: Stop stack
+        if: always()
+        run: docker-compose down -v

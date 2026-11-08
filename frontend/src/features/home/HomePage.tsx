@@ -33,6 +33,9 @@ export function HomePage() {
         <Link to="/questions" className="underline">
           Мои вопросы
         </Link>
+        <Link to="/library" className="underline">
+          Библиотека
+        </Link>
         <button
           type="button"
           onClick={() => void handleLogout()}

@@ -8,6 +8,7 @@ import {
   type QuestionInput,
 } from '@/api/questions'
 
+import { PublishControl } from './PublishControl'
 import { QuestionForm } from './QuestionForm'
 
 export function QuestionEditorPage() {
@@ -45,6 +46,7 @@ export function QuestionEditorPage() {
       <h1 className="my-4 text-2xl font-semibold">
         {id === undefined ? 'Новый вопрос' : 'Редактирование вопроса'}
       </h1>
+      {existing.data && <PublishControl question={existing.data} />}
       <QuestionForm
         key={id ?? 'new'}
         initial={existing.data}

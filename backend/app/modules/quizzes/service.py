@@ -95,6 +95,22 @@ class QuizzesService:
         await db.commit(self._session)
         return await self.get(author_id, quiz_id)
 
+    async def append_question(self, author_id: UUID, quiz_id: UUID, question_id: UUID) -> None:
+        """Put an own question at the end of the quiz, without committing (the caller commits).
+
+        A question already in the quiz stays where it is.
+        """
+        quiz = await self._owned(author_id, quiz_id)
+        if not await self._questions.owned_ids(author_id, [question_id]):
+            raise validation_error({"questions": "Only your own existing questions are allowed"})
+        ids = await self._repo.question_ids(quiz_id)
+        if question_id in ids:
+            return
+        await self._repo.replace_questions(quiz_id, [*ids, question_id])
+        quiz.updated_at = func.now()
+        await self._session.flush()
+        self._after_change(author_id, quiz_id)
+
     async def delete(self, author_id: UUID, quiz_id: UUID) -> None:
         quiz = await self._owned(author_id, quiz_id)
         await self._repo.delete(quiz)

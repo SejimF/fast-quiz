@@ -46,6 +46,20 @@ async def update_question(
     return await service.update(user.id, question_id, body)
 
 
+@router.post("/{question_id}/publish")
+async def publish_question(
+    question_id: UUID, user: CurrentUser, service: Service
+) -> QuestionWithAnswers:
+    return await service.set_public(user.id, question_id, public=True)
+
+
+@router.post("/{question_id}/unpublish")
+async def unpublish_question(
+    question_id: UUID, user: CurrentUser, service: Service
+) -> QuestionWithAnswers:
+    return await service.set_public(user.id, question_id, public=False)
+
+
 @router.delete("/{question_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_question(question_id: UUID, user: CurrentUser, service: Service) -> Response:
     await service.delete(user.id, question_id)

@@ -79,3 +79,17 @@ describe('MyQuestionsPage', () => {
     )
   })
 })
+
+describe('MyQuestionsPage: publication', () => {
+  it('marks public questions with a badge', async () => {
+    mockApi({
+      ...CATEGORIES,
+      [MINE]: () => page([question({ is_public: true }), question({ id: 'q2', text: 'Черновик' })]),
+    })
+    renderPage(<MyQuestionsPage />, '/questions')
+
+    const rows = within(await screen.findByRole('table')).getAllByRole('row').slice(1)
+    expect(within(rows[0] as HTMLElement).getByText('Публичный')).toBeInTheDocument()
+    expect(within(rows[1] as HTMLElement).queryByText('Публичный')).not.toBeInTheDocument()
+  })
+})

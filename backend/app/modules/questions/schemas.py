@@ -127,6 +127,32 @@ class QuestionWithAnswers(BaseModel):
     updated_at: datetime
 
 
+class OptionPublic(BaseModel):
+    id: UUID
+    text: str
+    position: int
+
+
+class AuthorOut(BaseModel):
+    id: UUID
+    display_name: str
+
+
+class QuestionPublic(BaseModel):
+    """Library view: no correctness fields and no explanation (it often reveals the answer)."""
+
+    id: UUID
+    author: AuthorOut
+    type: QuestionType
+    text: str
+    category: CategoryOut | None
+    tags: list[str]
+    options: list[OptionPublic]
+    time_limit_sec: int | None
+    points: int
+    created_at: datetime
+
+
 class QuestionFilters(BaseModel):
     type: QuestionType | None = None
     category: UUID | None = None

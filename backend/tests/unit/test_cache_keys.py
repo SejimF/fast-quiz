@@ -32,3 +32,8 @@ def test_question_keys() -> None:
 def test_quiz_keys() -> None:
     assert cache_keys.quiz("z1") == "quiz:z1"
     assert cache_keys.user_quizzes("u1") == "user:u1:quizzes"
+
+
+def test_library_keys() -> None:
+    assert cache_keys.question_public("q1") == "q:q1:public"
+    assert cache_keys.library_page(3, "abc") == "lib:v3:abc"

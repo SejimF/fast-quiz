@@ -146,6 +146,7 @@ export function MyQuestionsPage() {
                     <Link to={`/questions/${question.id}`} className="underline">
                       {question.text}
                     </Link>
+                    {question.is_public && <Badge className="ml-2">Публичный</Badge>}
                   </TableCell>
                   <TableCell>{TYPE_LABELS[question.type]}</TableCell>
                   <TableCell>{question.category?.name ?? '—'}</TableCell>

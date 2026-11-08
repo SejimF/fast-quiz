@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 
 import { getQuiz, setQuizOrder, updateQuiz, type Quiz, type QuizSettings } from '@/api/quizzes'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 
 import { AddQuestionDialog } from './AddQuestionDialog'
 import { QuizSettingsForm } from './QuizSettingsForm'
@@ -70,9 +70,12 @@ export function QuizEditorPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">Вопросы ({ids.length})</h2>
           <div className="flex gap-2">
-            <Button type="button" variant="outline" disabled>
+            <Link
+              to={`/library?quiz=${quiz.data.id}`}
+              className={buttonVariants({ variant: 'outline' })}
+            >
               Из библиотеки
-            </Button>
+            </Link>
             <AddQuestionDialog
               excludeIds={ids}
               onAdd={(qid) => {

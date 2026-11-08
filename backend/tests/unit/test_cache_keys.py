@@ -27,3 +27,8 @@ def test_catalog_keys() -> None:
 def test_question_keys() -> None:
     assert cache_keys.question_full("q1") == "q:q1:full"
     assert cache_keys.user_questions_list("u1", 2, "abc") == "user:u1:questions:v2:abc"
+
+
+def test_quiz_keys() -> None:
+    assert cache_keys.quiz("z1") == "quiz:z1"
+    assert cache_keys.user_quizzes("u1") == "user:u1:quizzes"

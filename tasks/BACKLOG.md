@@ -9,7 +9,7 @@
 | [TASK-001](TASK-001-skeleton.md) | Каркас: монорепозиторий, compose (с Redis), кэш-модуль, пустые backend и frontend, Alembic, CI, `/healthz` | 2, 9 | — | DONE |
 | [TASK-002](TASK-002-auth.md) | Регистрация, вход, refresh и logout, защита маршрутов на фронте | 3, 4, 8 | 001 | DONE |
 | [TASK-003](TASK-003-questions-catalog.md) | Вопросы трёх типов, категории, тэги, редактор вопроса | 3, 4, 7 | 002 | DONE |
-| [TASK-004](TASK-004-quizzes.md) | Тесты (quizzes), порядок вопросов, кабинет | 3, 4, 7 | 003 | TODO |
+| [TASK-004](TASK-004-quizzes.md) | Тесты (quizzes), порядок вопросов, кабинет | 3, 4, 7 | 003 | DONE |
 | [TASK-005](TASK-005-library.md) | Публикация, библиотека, фильтры, копирование | 4, 7, 8 | 004 | TODO |
 | [TASK-006](TASK-006-realtime.md) | Centrifugo, токены, личный канал, хуки на фронте | 5, 7 | 002 | TODO |
 | [TASK-007](TASK-007-rooms-lobby.md) | Комнаты, приглашения, вход по коду, готовность, presence, старт | 5, 6, 7 | 004, 006 | TODO |

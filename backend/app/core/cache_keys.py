@@ -41,3 +41,12 @@ def question_full(question_id: object) -> str:
 
 def user_questions_list(user_id: object, version: int, filters_hash: str) -> str:
     return f"user:{user_id}:questions:v{version}:{filters_hash}"
+
+
+def quiz(quiz_id: object) -> str:
+    """Quiz settings and ordered question ids (no question data, no answers)."""
+    return f"quiz:{quiz_id}"
+
+
+def user_quizzes(user_id: object) -> str:
+    return f"user:{user_id}:quizzes"

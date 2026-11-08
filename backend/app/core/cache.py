@@ -2,7 +2,7 @@
 
 import asyncio
 import secrets
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 
 import structlog
 from pydantic import BaseModel
@@ -93,6 +93,37 @@ class Cache:
             await self._redis.delete(*keys)
         except RedisError:
             logger.warning("cache.invalidate_failed", keys=keys, exc_info=True)
+
+    async def get_many[T: BaseModel](self, keys: Sequence[str], schema: type[T]) -> list[T | None]:
+        """MGET; a missing key or an unavailable Redis gives None for that position."""
+        if not keys:
+            return []
+        try:
+            raw_values = await self._redis.mget(list(keys))
+        except RedisError:
+            logger.warning("cache.unavailable", keys=len(keys), exc_info=True)
+            return [None] * len(keys)
+        return [None if raw is None else schema.model_validate_json(raw) for raw in raw_values]
+
+    async def set_many(self, items: Mapping[str, BaseModel], ttl: int) -> None:
+        if not items:
+            return
+        try:
+            async with self._redis.pipeline(transaction=False) as pipe:
+                for key, value in items.items():
+                    pipe.set(key, value.model_dump_json(), ex=ttl)
+                await pipe.execute()
+        except RedisError:
+            logger.warning("cache.set_many_failed", keys=len(items), exc_info=True)
+
+    async def version(self, version_key: str) -> int | None:
+        """Current list version (0 if never bumped); None when Redis is unavailable."""
+        try:
+            raw = await self._redis.get(version_key)
+        except RedisError:
+            logger.warning("cache.unavailable", key=version_key, exc_info=True)
+            return None
+        return int(raw) if raw is not None else 0
 
     async def bump(self, version_key: str) -> None:
         try:

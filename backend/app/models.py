@@ -2,8 +2,20 @@
 
 from app.core.db import Base
 from app.modules.auth.models import RefreshToken
+from app.modules.catalog.models import Category, Tag
+from app.modules.questions.models import Question, QuestionOption, QuestionTag, QuestionTextAnswer
 from app.modules.users.models import User
 
 metadata = Base.metadata
 
-__all__ = ["RefreshToken", "User", "metadata"]
+__all__ = [
+    "Category",
+    "Question",
+    "QuestionOption",
+    "QuestionTag",
+    "QuestionTextAnswer",
+    "RefreshToken",
+    "Tag",
+    "User",
+    "metadata",
+]

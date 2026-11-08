@@ -26,7 +26,7 @@ docker-compose run --rm frontend npm run generate:api       # типы из Open
 docker-compose build <service>                              # после изменения зависимостей
 ```
 
-Порты: фронт 5173, бэкенд 8080, Centrifugo 8000, PostgreSQL 5432, Redis 6379.
+Порты: фронт 5173, бэкенд 8080, Centrifugo 8000, PostgreSQL 5432, Redis 6389 на хосте (6379 внутри сети compose). Фронт проксирует `/api` и `/healthz` на бэкенд.
 
 ## TDD: обязательный цикл
 

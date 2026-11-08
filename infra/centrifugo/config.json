@@ -1,0 +1,26 @@
+{
+  "health": { "enabled": true },
+  "client": {
+    "allowed_origins": ["http://localhost:5173"]
+  },
+  "channel": {
+    "namespaces": [
+      {
+        "name": "room",
+        "presence": true,
+        "join_leave": true,
+        "force_push_join_leave": true,
+        "history_size": 100,
+        "history_ttl": "30m",
+        "force_recovery": true
+      },
+      {
+        "name": "personal",
+        "allow_user_limited_channels": true,
+        "history_size": 50,
+        "history_ttl": "10m",
+        "force_recovery": true
+      }
+    ]
+  }
+}

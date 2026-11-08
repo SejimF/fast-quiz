@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import Select, delete, func, insert, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -48,9 +49,26 @@ class QuestionsRepository:
         )
         return (await self._session.scalars(query)).all()
 
-    async def delete(self, question: Question) -> None:
-        await self._session.delete(question)
-        await self._session.flush()
+    async def delete(self, question_id: UUID) -> bool:
+        """Delete with DB cascades. False if a RESTRICT reference (a quiz) blocks it."""
+        try:
+            async with self._session.begin_nested():
+                await self._session.execute(delete(Question).where(Question.id == question_id))
+        except IntegrityError:
+            return False
+        return True
+
+    async def owned_live_ids(self, author_id: UUID, ids: Sequence[UUID]) -> set[UUID]:
+        if not ids:
+            return set()
+        rows = await self._session.scalars(
+            select(Question.id).where(
+                Question.id.in_(ids),
+                Question.author_id == author_id,
+                Question.deleted_at.is_(None),
+            )
+        )
+        return set(rows)
 
     async def replace_tags(self, question_id: UUID, tag_ids: Sequence[UUID]) -> None:
         await self._session.execute(

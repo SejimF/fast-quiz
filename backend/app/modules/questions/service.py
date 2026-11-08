@@ -101,6 +101,14 @@ class QuestionsService:
             items=[item for item in items if item.author_id == author_id], total=page.total
         )
 
+    async def cards(self, author_id: UUID, ids: Sequence[UUID]) -> list[QuestionWithAnswers]:
+        """Author's own live questions in the given order; others are skipped."""
+        return [card for card in await self._cards(ids) if card.author_id == author_id]
+
+    async def owned_ids(self, author_id: UUID, ids: Sequence[UUID]) -> set[UUID]:
+        """Ids from the list that are live questions of this author."""
+        return await self._repo.owned_live_ids(author_id, ids)
+
     async def _cards(self, ids: Sequence[UUID]) -> list[QuestionWithAnswers]:
         """Cards via MGET of q:{id}:full; misses are loaded in one query and cached."""
         keys = [cache_keys.question_full(question_id) for question_id in ids]
@@ -202,8 +210,13 @@ class QuestionsService:
 
     async def delete(self, author_id: UUID, question_id: UUID) -> None:
         """Hard delete: rooms do not exist yet, so no question was used in a game (AC6)."""
-        question = await self._owned(author_id, question_id)
-        await self._repo.delete(question)
+        await self._owned(author_id, question_id)
+        if not await self._repo.delete(question_id):
+            raise AppError(
+                "QUESTION_IN_USE",
+                "Question is used in a quiz; remove it from the quiz first",
+                status_code=409,
+            )
         self._after_change(author_id, question_id)
         await db.commit(self._session)
 

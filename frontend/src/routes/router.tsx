@@ -5,6 +5,7 @@ import { RegisterPage } from '../features/auth/RegisterPage'
 import { HomePage } from '../features/home/HomePage'
 import { MyQuestionsPage } from '../features/questions/MyQuestionsPage'
 import { QuestionEditorPage } from '../features/questions/QuestionEditorPage'
+import { QuizEditorPage } from '../features/quizzes/QuizEditorPage'
 import { RequireAuth } from './RequireAuth'
 
 export const routes: RouteObject[] = [
@@ -17,6 +18,7 @@ export const routes: RouteObject[] = [
       { path: '/questions', element: <MyQuestionsPage /> },
       { path: '/questions/new', element: <QuestionEditorPage /> },
       { path: '/questions/:id', element: <QuestionEditorPage /> },
+      { path: '/quizzes/:id/edit', element: <QuizEditorPage /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

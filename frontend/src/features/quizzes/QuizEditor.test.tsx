@@ -217,12 +217,15 @@ describe('QuizEditorPage', () => {
     expect(callsTo(fetchMock, `PATCH ${URL}`)).toHaveLength(0)
   })
 
-  it('shows library and room buttons as disabled', async () => {
+  it('links to the library for this quiz; room creation is still disabled', async () => {
     server()
     renderEditor()
     await shownOrder()
 
-    expect(screen.getByRole('button', { name: 'Из библиотеки' })).toBeDisabled()
+    expect(screen.getByRole('link', { name: 'Из библиотеки' })).toHaveAttribute(
+      'href',
+      `/library?quiz=${QUIZ_ID}`,
+    )
     expect(screen.getByRole('button', { name: 'Создать комнату' })).toBeDisabled()
   })
 })

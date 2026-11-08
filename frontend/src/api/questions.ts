@@ -91,3 +91,9 @@ export function updateQuestion(id: string, input: QuestionInput): Promise<Questi
 export function deleteQuestion(id: string): Promise<void> {
   return apiFetch<undefined>(`/questions/${id}`, { method: 'DELETE' })
 }
+
+export function setQuestionPublic(id: string, isPublic: boolean): Promise<Question> {
+  return apiFetch<Question>(`/questions/${id}/${isPublic ? 'publish' : 'unpublish'}`, {
+    method: 'POST',
+  })
+}

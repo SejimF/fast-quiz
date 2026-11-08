@@ -50,3 +50,12 @@ def quiz(quiz_id: object) -> str:
 
 def user_quizzes(user_id: object) -> str:
     return f"user:{user_id}:quizzes"
+
+
+def question_public(question_id: object) -> str:
+    """Library view (QuestionPublic): no correct answers."""
+    return f"q:{question_id}:public"
+
+
+def library_page(version: int, query_hash: str) -> str:
+    return f"lib:v{version}:{query_hash}"

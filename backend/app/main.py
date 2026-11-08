@@ -14,6 +14,7 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.modules.auth import router as auth_router
 from app.modules.catalog import router as catalog_router
+from app.modules.library import router as library_router
 from app.modules.questions import router as questions_router
 from app.modules.quizzes import router as quizzes_router
 from app.modules.users import router as users_router
@@ -59,5 +60,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(catalog_router.router)
     api.include_router(questions_router.router)
     api.include_router(quizzes_router.router)
+    api.include_router(library_router.router)
     app.include_router(api)
     return app

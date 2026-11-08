@@ -1,7 +1,8 @@
 from collections.abc import Sequence
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, delete, func, insert, select
+from sqlalchemy import Select, delete, func, insert, select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -79,6 +80,38 @@ class QuestionsRepository:
                 insert(QuestionTag),
                 [{"question_id": question_id, "tag_id": tag_id} for tag_id in tag_ids],
             )
+
+    async def search_public(
+        self,
+        *,
+        category_id: UUID | None,
+        tag_ids: Sequence[UUID],
+        text_query: str | None,
+        newest_first: bool,
+        after: tuple[datetime, UUID] | None,
+        limit: int,
+    ) -> list[tuple[UUID, datetime]]:
+        """Keyset page of public live questions ordered by (created_at, id)."""
+        query = select(Question.id, Question.created_at).where(
+            Question.is_public.is_(True), Question.deleted_at.is_(None)
+        )
+        if category_id is not None:
+            query = query.where(Question.category_id == category_id)
+        for tag_id in tag_ids:
+            query = query.where(
+                Question.id.in_(select(QuestionTag.question_id).where(QuestionTag.tag_id == tag_id))
+            )
+        if text_query:
+            query = query.where(Question.text.ilike(f"%{_escape_like(text_query)}%", escape="\\"))
+        key = tuple_(Question.created_at, Question.id)
+        if after is not None:
+            query = query.where(key < tuple_(*after) if newest_first else key > tuple_(*after))
+        if newest_first:
+            query = query.order_by(Question.created_at.desc(), Question.id.desc())
+        else:
+            query = query.order_by(Question.created_at.asc(), Question.id.asc())
+        rows = await self._session.execute(query.limit(limit))
+        return [(row.id, row.created_at) for row in rows]
 
     async def search_author_ids(
         self,

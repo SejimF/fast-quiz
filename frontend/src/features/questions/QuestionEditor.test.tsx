@@ -323,3 +323,57 @@ describe('QuestionEditor: category and tags', () => {
     expect(bodyOf(fetchMock, CREATE)).toMatchObject({ tags: ['postgres'] })
   })
 })
+
+describe('QuestionEditor: publication', () => {
+  const PUBLISH = `POST /api/v1/questions/${Q_ID}/publish`
+  const UNPUBLISH = `POST /api/v1/questions/${Q_ID}/unpublish`
+
+  function renderEdit() {
+    renderRoutes([{ path: '/questions/:id', element: <QuestionEditorPage /> }], `/questions/${Q_ID}`)
+  }
+
+  it('publishes and unpublishes an existing question', async () => {
+    let current = question()
+    const fetchMock = mockApi({
+      [GET]: () => json(current),
+      [PUBLISH]: () => json((current = question({ is_public: true }))),
+      [UNPUBLISH]: () => json((current = question({ is_public: false }))),
+    })
+    renderEdit()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Опубликовать' }))
+
+    expect(await screen.findByText('Вопрос в библиотеке')).toBeInTheDocument()
+    expect(callsTo(fetchMock, PUBLISH)).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Снять с публикации' }))
+
+    expect(await screen.findByRole('button', { name: 'Опубликовать' })).toBeInTheDocument()
+    expect(callsTo(fetchMock, UNPUBLISH)).toHaveLength(1)
+  })
+
+  it('explains that a category is required', async () => {
+    mockApi({
+      [GET]: () => json(question({ category: null })),
+      [PUBLISH]: () =>
+        apiError(422, 'VALIDATION_ERROR', 'Validation failed', {
+          fields: { category: 'A public question needs a category' },
+        }),
+    })
+    renderEdit()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Опубликовать' }))
+
+    expect(
+      await screen.findByText('Чтобы опубликовать вопрос, выберите категорию и сохраните'),
+    ).toBeInTheDocument()
+  })
+
+  it('a new question has no publish button', async () => {
+    mockApi({})
+    renderNew()
+
+    await screen.findByLabelText('Текст вопроса')
+    expect(screen.queryByRole('button', { name: 'Опубликовать' })).not.toBeInTheDocument()
+  })
+})

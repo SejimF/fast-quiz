@@ -1,5 +1,6 @@
 import hashlib
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -18,21 +19,36 @@ from app.modules.questions.models import Question, QuestionOption, QuestionTextA
 from app.modules.questions.repository import QuestionsRepository
 from app.modules.questions.rules import check_integrity
 from app.modules.questions.schemas import (
+    AuthorOut,
     CategoryRef,
     OptionIn,
     OptionOut,
+    OptionPublic,
     QuestionCreate,
     QuestionFilters,
     QuestionIdsPage,
     QuestionPage,
+    QuestionPublic,
     QuestionType,
     QuestionUpdate,
     QuestionWithAnswers,
     TextCheck,
 )
+from app.modules.users.service import UsersService, get_users_service
 
 QUESTION_TTL_S = 3600
 LIST_TTL_S = 10 * 60
+
+_PUBLIC_FIELDS = {
+    "id",
+    "type",
+    "text",
+    "category",
+    "tags",
+    "time_limit_sec",
+    "points",
+    "created_at",
+}
 
 
 class _NotFound(Exception):
@@ -49,11 +65,14 @@ def _filters_hash(filters: QuestionFilters) -> str:
 
 
 class QuestionsService:
-    def __init__(self, session: AsyncSession, cache: Cache, catalog: CatalogService) -> None:
+    def __init__(
+        self, session: AsyncSession, cache: Cache, catalog: CatalogService, users: UsersService
+    ) -> None:
         self._session = session
         self._repo = QuestionsRepository(session)
         self._cache = cache
         self._catalog = catalog
+        self._users = users
 
     # --- reads ---
 
@@ -125,6 +144,102 @@ class QuestionsService:
                 result.append(card)
         return result
 
+    # --- library ---
+
+    async def public_cards(self, ids: Sequence[UUID]) -> list[QuestionPublic]:
+        """Public cards via MGET of q:{id}:public; non-public ids are skipped."""
+        keys = [cache_keys.question_public(question_id) for question_id in ids]
+        cached = await self._cache.get_many(keys, QuestionPublic)
+        missing = [qid for qid, hit in zip(ids, cached, strict=True) if hit is None]
+        public = [q for q in await self._repo.get_many_live(missing) if q.is_public]
+        loaded = {card.id: card for card in await self._to_public_many(public)}
+        await self._cache.set_many(
+            {cache_keys.question_public(qid): card for qid, card in loaded.items()},
+            QUESTION_TTL_S,
+        )
+        result: list[QuestionPublic] = []
+        for qid, hit in zip(ids, cached, strict=True):
+            card = hit or loaded.get(qid)
+            if card is not None:
+                result.append(card)
+        return result
+
+    async def search_public(
+        self,
+        *,
+        category_id: UUID | None,
+        tags: Sequence[str],
+        text_query: str | None,
+        newest_first: bool,
+        after: tuple[datetime, UUID] | None,
+        limit: int,
+    ) -> list[tuple[UUID, datetime]]:
+        tag_ids: list[UUID] = []
+        for name in tags:
+            tag = await self._catalog.find_tag(name)
+            if tag is None:
+                return []
+            tag_ids.append(tag.id)
+        return await self._repo.search_public(
+            category_id=category_id,
+            tag_ids=tag_ids,
+            text_query=text_query,
+            newest_first=newest_first,
+            after=after,
+            limit=limit,
+        )
+
+    async def copy_public(self, user_id: UUID, question_id: UUID) -> UUID:
+        """Copy a public question to the user, without committing (the caller commits).
+
+        The user's own question is not copied: its id is returned (decisions.md).
+        """
+        source = await self._repo.get_live(question_id)
+        if source is None or not source.is_public:
+            raise _not_found()
+        if source.author_id == user_id:
+            return source.id
+        text_check = TextCheck.model_validate(source.text_check or {})
+        question = Question(
+            author_id=user_id,
+            type=source.type,
+            text=source.text,
+            explanation=source.explanation,
+            points=source.points,
+            time_limit_sec=source.time_limit_sec,
+            category_id=source.category_id,
+            source_question_id=source.id,
+        )
+        _set_answers(
+            question,
+            source.type,
+            [OptionIn(text=o.text, is_correct=o.is_correct) for o in source.options],
+            [a.answer for a in source.text_answers],
+            text_check,
+        )
+        await self._repo.add(question)
+        await self._repo.replace_tags(question.id, [link.tag_id for link in source.tag_links])
+        self._after_change(user_id, question.id)
+        return question.id
+
+    async def _to_public_many(self, questions: Sequence[Question]) -> list[QuestionPublic]:
+        authors: dict[UUID, AuthorOut] = {}
+        for author_id in {q.author_id for q in questions}:
+            profile = await self._users.get_profile(author_id)
+            if profile is not None:
+                authors[author_id] = AuthorOut(id=author_id, display_name=profile.display_name)
+        return [
+            QuestionPublic(
+                **full.model_dump(include=_PUBLIC_FIELDS),
+                author=authors[full.author_id],
+                options=[
+                    OptionPublic(id=o.id, text=o.text, position=o.position) for o in full.options
+                ],
+            )
+            for full in await self._to_out_many(questions)
+            if full.author_id in authors
+        ]
+
     async def _load(self, question_id: UUID) -> QuestionWithAnswers:
         question = await self._repo.get_live(question_id)
         if question is None:
@@ -195,6 +310,8 @@ class QuestionsService:
         if "time_limit_sec" in given:
             question.time_limit_sec = data.time_limit_sec
         if "category" in given:
+            if data.category is None and question.is_public:
+                raise validation_error({"category": "A public question needs a category"})
             question.category_id = await self._resolve_category(author_id, data.category)
         answers_changed = {"type", "options", "text_answers", "text_check"} & given
         if answers_changed:
@@ -204,20 +321,34 @@ class QuestionsService:
         question.updated_at = func.now()  # database time, same source as created_at
 
         await self._session.flush()
-        self._after_change(author_id, question.id)
+        self._after_change(author_id, question.id, public=question.is_public)
         await db.commit(self._session)
+        return await self._load(question.id)
+
+    async def set_public(
+        self, author_id: UUID, question_id: UUID, *, public: bool
+    ) -> QuestionWithAnswers:
+        question = await self._owned(author_id, question_id)
+        if public and question.category_id is None:
+            raise validation_error({"category": "A public question needs a category"})
+        if question.is_public != public:
+            question.is_public = public
+            question.updated_at = func.now()
+            await self._session.flush()
+            self._after_change(author_id, question.id, public=True)
+            await db.commit(self._session)
         return await self._load(question.id)
 
     async def delete(self, author_id: UUID, question_id: UUID) -> None:
         """Hard delete: rooms do not exist yet, so no question was used in a game (AC6)."""
-        await self._owned(author_id, question_id)
+        was_public = (await self._owned(author_id, question_id)).is_public
         if not await self._repo.delete(question_id):
             raise AppError(
                 "QUESTION_IN_USE",
                 "Question is used in a quiz; remove it from the quiz first",
                 status_code=409,
             )
-        self._after_change(author_id, question_id)
+        self._after_change(author_id, question_id, public=was_public)
         await db.commit(self._session)
 
     async def _owned(self, author_id: UUID, question_id: UUID) -> Question:
@@ -238,9 +369,17 @@ class QuestionsService:
         tags = await self._catalog.ensure_tags(names)
         await self._repo.replace_tags(question.id, [tag.id for tag in tags])
 
-    def _after_change(self, author_id: UUID, question_id: UUID) -> None:
-        invalidate_after_commit(self._session, self._cache, cache_keys.question_full(question_id))
+    def _after_change(self, author_id: UUID, question_id: UUID, *, public: bool = False) -> None:
+        """public: the question is or was in the library, so its pages are stale too."""
+        invalidate_after_commit(
+            self._session,
+            self._cache,
+            cache_keys.question_full(question_id),
+            cache_keys.question_public(question_id),
+        )
         bump_after_commit(self._session, self._cache, cache_keys.user_questions_version(author_id))
+        if public:
+            bump_after_commit(self._session, self._cache, cache_keys.library_version())
 
 
 def _raise_if_invalid(
@@ -306,5 +445,6 @@ def get_questions_service(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
     catalog: Annotated[CatalogService, Depends(get_catalog_service)],
+    users: Annotated[UsersService, Depends(get_users_service)],
 ) -> QuestionsService:
-    return QuestionsService(session, request.app.state.cache, catalog)
+    return QuestionsService(session, request.app.state.cache, catalog, users)

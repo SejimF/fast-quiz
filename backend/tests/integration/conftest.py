@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, c
 from app.core.config import Settings
 from app.core.db import get_session
 from app.main import create_app, shutdown
+from tests.clock import FrozenClock
 
 TEST_DB_NAME = "quiz_test"
 TEST_REDIS_DB = 15
@@ -77,8 +79,17 @@ async def session(connection: AsyncConnection) -> AsyncIterator[AsyncSession]:
 
 
 @pytest.fixture
-async def app(settings: Settings, session: AsyncSession) -> AsyncIterator[FastAPI]:
+def clock() -> FrozenClock:
+    return FrozenClock(datetime.now(UTC))
+
+
+@pytest.fixture
+async def app(
+    settings: Settings, session: AsyncSession, clock: FrozenClock
+) -> AsyncIterator[FastAPI]:
     app = create_app(settings)
+    app.state.clock = clock
+    await app.state.redis.flushdb()
 
     async def _session_override() -> AsyncIterator[AsyncSession]:
         yield session
@@ -90,5 +101,5 @@ async def app(settings: Settings, session: AsyncSession) -> AsyncIterator[FastAP
 
 @pytest.fixture
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as client:
         yield client

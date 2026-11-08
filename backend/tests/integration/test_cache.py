@@ -128,3 +128,34 @@ async def test_bump_increments_version_after_commit(
     await db.commit(session)
 
     assert await redis.get(version_key) == b"2"
+
+
+async def test_version_starts_at_zero_and_follows_bump(cache: Cache) -> None:
+    version_key = cache_keys.library_version()
+
+    assert await cache.version(version_key) == 0
+    await cache.bump(version_key)
+
+    assert await cache.version(version_key) == 1
+
+
+async def test_version_is_none_when_redis_fails(settings: Settings) -> None:
+    cache = Cache(FailingRedis.from_url(settings.redis_url))
+
+    assert await cache.version(cache_keys.library_version()) is None
+
+
+async def test_get_many_returns_hits_and_none_for_misses(cache: Cache, redis: Redis) -> None:
+    await cache.set_many({"k:1": Item(id=1, title="a"), "k:3": Item(id=3, title="c")}, ttl=60)
+
+    result = await cache.get_many(["k:1", "k:2", "k:3"], Item)
+
+    assert result == [Item(id=1, title="a"), None, Item(id=3, title="c")]
+    assert 0 < await redis.ttl("k:3") <= 60
+
+
+async def test_get_many_with_failing_redis_is_all_misses(settings: Settings) -> None:
+    cache = Cache(FailingRedis.from_url(settings.redis_url))
+
+    assert await cache.get_many(["k:1", "k:2"], Item) == [None, None]
+    await cache.set_many({"k:1": Item(id=1, title="a")}, ttl=60)  # must not raise

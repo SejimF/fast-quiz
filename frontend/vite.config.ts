@@ -1,6 +1,8 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import path from 'node:path'
+
 import { defineConfig } from 'vite'
 
 // Extra hosts for the dev server (e.g. a tunnel domain), comma-separated, from .env.
@@ -14,6 +16,7 @@ const backendTarget = process.env.BACKEND_PROXY_TARGET ?? 'http://localhost:8080
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   server: {
     host: true,
     port: 5173,

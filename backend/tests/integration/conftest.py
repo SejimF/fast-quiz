@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -8,13 +8,14 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import make_url, text
+from sqlalchemy import event, make_url, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, create_async_engine
 
 from app.core.config import Settings
 from app.core.db import get_session
 from app.main import create_app, shutdown
 from tests.clock import FrozenClock
+from tests.integration.query_counter import QueryCounter
 
 TEST_DB_NAME = "quiz_test"
 TEST_REDIS_DB = 15
@@ -103,3 +104,12 @@ async def app(
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as client:
         yield client
+
+
+@pytest.fixture
+def queries(engine: AsyncEngine) -> Iterator[QueryCounter]:
+    """Counts SQL statements sent through the test engine."""
+    counter = QueryCounter()
+    event.listen(engine.sync_engine, "before_cursor_execute", counter)
+    yield counter
+    event.remove(engine.sync_engine, "before_cursor_execute", counter)

@@ -1,5 +1,4 @@
 import json
-from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 
@@ -7,29 +6,12 @@ import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 from redis.asyncio import Redis
-from sqlalchemy import event
-from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core import cache_keys
 from app.core.security import hash_refresh_token
 from tests.clock import FrozenClock
 from tests.integration.auth_helpers import ME_URL, bearer, refresh_token_of, register
-
-
-class QueryCounter:
-    def __init__(self) -> None:
-        self.count = 0
-
-    def __call__(self, *_: Any) -> None:
-        self.count += 1
-
-
-@pytest.fixture
-def queries(engine: AsyncEngine) -> Iterator[QueryCounter]:
-    counter = QueryCounter()
-    event.listen(engine.sync_engine, "before_cursor_execute", counter)
-    yield counter
-    event.remove(engine.sync_engine, "before_cursor_execute", counter)
+from tests.integration.query_counter import QueryCounter
 
 
 def _assert_unauthorized(status_code: int, body: dict[str, Any]) -> None:

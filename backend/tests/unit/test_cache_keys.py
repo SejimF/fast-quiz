@@ -15,3 +15,15 @@ def test_user_questions_version_key() -> None:
 
 def test_user_profile_key() -> None:
     assert cache_keys.user_profile("0190-abc") == "user:0190-abc:profile"
+
+
+def test_catalog_keys() -> None:
+    assert cache_keys.categories_all() == "categories:all"
+    assert cache_keys.category_autocomplete_version() == "cat:ac:ver"
+    assert cache_keys.category_autocomplete(3, "баз") == "cat:ac:v3:баз"
+    assert cache_keys.tag_autocomplete("sq") == "tag:ac:sq"
+
+
+def test_question_keys() -> None:
+    assert cache_keys.question_full("q1") == "q:q1:full"
+    assert cache_keys.user_questions_list("u1", 2, "abc") == "user:u1:questions:v2:abc"

@@ -52,3 +52,26 @@ async def test_app_error_is_rendered_with_its_code(app: FastAPI, client: AsyncCl
     assert response.json() == {
         "error": {"code": "ROOM_FULL", "message": "Room is full", "details": {"limit": 50}}
     }
+
+
+class Nested(BaseModel):
+    tags: list[str] = Field(default_factory=list)
+    options: list[Payload] = Field(default_factory=list)
+
+
+@probe.post("/nested")
+async def nested(payload: Nested) -> dict[str, int]:
+    return {"tags": len(payload.tags)}
+
+
+async def test_nested_errors_are_reported_under_the_top_level_field(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    app.include_router(probe)
+
+    response = await client.post(
+        "/__probe/nested", json={"tags": [1], "options": [{"name": "abc", "age": 1}, {"name": "x"}]}
+    )
+
+    assert response.status_code == 422
+    assert set(response.json()["error"]["details"]["fields"]) == {"tags", "options"}

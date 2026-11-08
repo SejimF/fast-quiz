@@ -3,12 +3,22 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { HomePage } from '../features/home/HomePage'
+import { MyQuestionsPage } from '../features/questions/MyQuestionsPage'
+import { QuestionEditorPage } from '../features/questions/QuestionEditorPage'
 import { RequireAuth } from './RequireAuth'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
   { path: '/register', element: <RegisterPage /> },
-  { element: <RequireAuth />, children: [{ path: '/', element: <HomePage /> }] },
+  {
+    element: <RequireAuth />,
+    children: [
+      { path: '/', element: <HomePage /> },
+      { path: '/questions', element: <MyQuestionsPage /> },
+      { path: '/questions/new', element: <QuestionEditorPage /> },
+      { path: '/questions/:id', element: <QuestionEditorPage /> },
+    ],
+  },
   { path: '*', element: <Navigate to="/" replace /> },
 ]
 

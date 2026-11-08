@@ -54,9 +54,11 @@ def validation_error(fields: dict[str, str], message: str = "Validation failed")
 
 
 def _field_name(loc: tuple[Any, ...]) -> str:
-    # ("body", "user", "email") -> "user.email"; drop the request part.
-    parts = [str(part) for part in loc[1:]] if loc and loc[0] in {"body", "query", "path"} else []
-    return ".".join(parts) or ".".join(str(part) for part in loc)
+    # ("body", "options", 1, "text") -> "options": errors are keyed by the top-level field,
+    # which is what forms bind to (decisions.md).
+    if len(loc) > 1 and loc[0] in {"body", "query", "path", "cookie", "header"}:
+        return str(loc[1])
+    return str(loc[0]) if loc else "body"
 
 
 async def _app_error(_: Request, exc: Exception) -> JSONResponse:

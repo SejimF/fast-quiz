@@ -59,3 +59,7 @@ def question_public(question_id: object) -> str:
 
 def library_page(version: int, query_hash: str) -> str:
     return f"lib:v{version}:{query_hash}"
+
+
+def room_state(room_id: object) -> str:
+    return f"room:{room_id}:state"

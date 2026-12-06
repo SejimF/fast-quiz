@@ -15,6 +15,7 @@ from app.core.config import Settings
 from app.core.db import get_session
 from app.main import create_app, shutdown
 from tests.clock import FrozenClock
+from tests.fakes import RecordingCentrifugo
 from tests.integration.query_counter import QueryCounter
 
 TEST_DB_NAME = "quiz_test"
@@ -85,11 +86,26 @@ def clock() -> FrozenClock:
 
 
 @pytest.fixture
+def centrifugo() -> RecordingCentrifugo:
+    return RecordingCentrifugo()
+
+
+@pytest.fixture
+def app_settings(settings: Settings) -> Settings:
+    """Settings for the app under test; override in a module to change them."""
+    return settings
+
+
+@pytest.fixture
 async def app(
-    settings: Settings, session: AsyncSession, clock: FrozenClock
+    app_settings: Settings,
+    session: AsyncSession,
+    clock: FrozenClock,
+    centrifugo: RecordingCentrifugo,
 ) -> AsyncIterator[FastAPI]:
-    app = create_app(settings)
+    app = create_app(app_settings)
     app.state.clock = clock
+    app.state.centrifugo = centrifugo
     await app.state.redis.flushdb()
 
     async def _session_override() -> AsyncIterator[AsyncSession]:

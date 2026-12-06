@@ -33,20 +33,23 @@ def create_access_token(user_id: UUID, *, secret: str, ttl: timedelta, now: date
 
 
 def decode_access_token(token: str, *, secret: str, now: datetime) -> UUID:
-    """Validate signature and expiry against the injected clock, return the user id."""
+    """Validate the signature and check issue time and expiry against the injected clock."""
     try:
-        # Expiry is checked below against `now`, not against the system clock.
         claims = jwt.decode(
             token,
             secret,
             algorithms=[JWT_ALGORITHM],
-            options={"verify_exp": False, "require": ["sub", "exp"]},
+            options={"verify_exp": False, "verify_iat": False, "require": ["sub", "exp"]},
         )
         expires_at = int(claims["exp"])
+        issued_at = int(claims["iat"]) if "iat" in claims else None
         user_id = UUID(str(claims["sub"]))
-    except (jwt.PyJWTError, ValueError, TypeError) as exc:
+    except (jwt.PyJWTError, ValueError, TypeError, OverflowError) as exc:
         raise InvalidTokenError from exc
-    if now.timestamp() >= expires_at:
+    timestamp = now.timestamp()
+    if issued_at is not None and timestamp < issued_at:
+        raise InvalidTokenError("token issued in the future")
+    if timestamp >= expires_at:
         raise InvalidTokenError("token expired")
     return user_id
 

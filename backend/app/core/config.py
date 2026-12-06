@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     room_max_players: int = 50
     log_level: str = "INFO"
+    debug: bool = False
 
     @field_validator("cors_origins", mode="before")
     @classmethod

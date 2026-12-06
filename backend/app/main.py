@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
@@ -17,12 +18,17 @@ from app.modules.catalog import router as catalog_router
 from app.modules.library import router as library_router
 from app.modules.questions import router as questions_router
 from app.modules.quizzes import router as quizzes_router
+from app.modules.realtime import router as realtime_router
+from app.modules.realtime.client import HttpCentrifugoClient
+from app.modules.realtime.events import InMemorySeqSource
+from app.modules.rooms import router as rooms_router
 from app.modules.users import router as users_router
 
 API_PREFIX = "/api/v1"
 
 
 async def shutdown(app: FastAPI) -> None:
+    await app.state.http.aclose()
     await app.state.redis.aclose()
     await app.state.engine.dispose()
 
@@ -43,6 +49,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.redis = Redis.from_url(settings.redis_url, socket_timeout=1.0)
     app.state.cache = Cache(app.state.redis)
     app.state.clock = SystemClock()
+    app.state.http = httpx.AsyncClient(timeout=2.0)
+    app.state.centrifugo = HttpCentrifugoClient(
+        api_url=settings.centrifugo_api_url,
+        api_key=settings.centrifugo_api_key,
+        http=app.state.http,
+    )
+    app.state.realtime_seq = InMemorySeqSource()
 
     app.add_middleware(
         CORSMiddleware,
@@ -61,5 +74,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(questions_router.router)
     api.include_router(quizzes_router.router)
     api.include_router(library_router.router)
+    api.include_router(rooms_router.router)
+    if settings.debug:
+        api.include_router(realtime_router.debug_router)
     app.include_router(api)
     return app

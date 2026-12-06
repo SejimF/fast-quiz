@@ -1,5 +1,5 @@
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -35,6 +35,23 @@ def test_access_token_valid_just_before_expiry() -> None:
     clock.advance(TTL - timedelta(seconds=1))
 
     assert decode_access_token(token, secret=SECRET, now=clock.now()) == USER_ID
+
+
+def test_access_token_issue_time_uses_injected_clock() -> None:
+    clock = FrozenClock(datetime.now(UTC) + timedelta(days=1))
+    token = create_access_token(USER_ID, secret=SECRET, ttl=TTL, now=clock.now())
+
+    assert decode_access_token(token, secret=SECRET, now=clock.now()) == USER_ID
+
+
+def test_access_token_rejected_before_issue_time() -> None:
+    clock = FrozenClock()
+    token = create_access_token(
+        USER_ID, secret=SECRET, ttl=TTL, now=clock.now() + timedelta(seconds=1)
+    )
+
+    with pytest.raises(InvalidTokenError):
+        decode_access_token(token, secret=SECRET, now=clock.now())
 
 
 def test_access_token_rejected_after_expiry() -> None:

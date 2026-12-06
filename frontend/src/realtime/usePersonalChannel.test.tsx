@@ -21,7 +21,9 @@ function setup(onEvent = vi.fn()) {
       <CentrifugeProvider client={fake.asClient()}>{children}</CentrifugeProvider>
     </QueryClientProvider>
   )
-  const hook = renderHook(() => usePersonalChannel(onEvent), { wrapper })
+  const hook = renderHook(() => {
+    usePersonalChannel(onEvent)
+  }, { wrapper })
   const sub = fake.getSubscription(CHANNEL)
   if (!sub) throw new Error(`no subscription to ${CHANNEL}`)
   return { fake, sub, invalidate, onEvent, hook }

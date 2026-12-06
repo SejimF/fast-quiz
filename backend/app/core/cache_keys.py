@@ -63,3 +63,11 @@ def library_page(version: int, query_hash: str) -> str:
 
 def room_state(room_id: object) -> str:
     return f"room:{room_id}:state"
+
+
+def round_check(round_id: object) -> str:
+    return f"round:{round_id}:check"
+
+
+def room_results(room_id: object) -> str:
+    return f"room:{room_id}:results"

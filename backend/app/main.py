@@ -1,5 +1,6 @@
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 import httpx
 from fastapi import APIRouter, FastAPI
@@ -22,7 +23,9 @@ from app.modules.realtime import router as realtime_router
 from app.modules.realtime.client import HttpCentrifugoClient
 from app.modules.realtime.events import InMemorySeqSource
 from app.modules.rooms import router as rooms_router
+from app.modules.rooms.worker import expire_idle_lobbies
 from app.modules.users import router as users_router
+from app.workers.round_timer import run_round_timer
 
 API_PREFIX = "/api/v1"
 
@@ -39,8 +42,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        yield
-        await shutdown(app)
+        workers = [asyncio.create_task(run(app)) for run in (expire_idle_lobbies, run_round_timer)]
+        try:
+            yield
+        finally:
+            for worker in workers:
+                worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await asyncio.gather(*workers)
+            await shutdown(app)
 
     app = FastAPI(title="Quiz API", lifespan=lifespan)
     app.state.settings = settings
@@ -75,6 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(quizzes_router.router)
     api.include_router(library_router.router)
     api.include_router(rooms_router.router)
+    api.include_router(rooms_router.invites_router)
     if settings.debug:
         api.include_router(realtime_router.debug_router)
     app.include_router(api)

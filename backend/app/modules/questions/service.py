@@ -5,7 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, Request
-from sqlalchemy import func
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import cache_keys, db
@@ -15,6 +15,7 @@ from app.core.errors import AppError, validation_error
 from app.core.text import normalize
 from app.modules.catalog.schemas import CategoryOut
 from app.modules.catalog.service import CatalogService, get_catalog_service
+from app.modules.game.models import RoomRound
 from app.modules.questions.models import Question, QuestionOption, QuestionTextAnswer
 from app.modules.questions.repository import QuestionsRepository
 from app.modules.questions.rules import check_integrity
@@ -34,6 +35,7 @@ from app.modules.questions.schemas import (
     QuestionWithAnswers,
     TextCheck,
 )
+from app.modules.quizzes.models import QuizQuestion
 from app.modules.users.service import UsersService, get_users_service
 
 QUESTION_TTL_S = 3600
@@ -340,9 +342,26 @@ class QuestionsService:
         return await self._load(question.id)
 
     async def delete(self, author_id: UUID, question_id: UUID) -> None:
-        """Hard delete: rooms do not exist yet, so no question was used in a game (AC6)."""
-        was_public = (await self._owned(author_id, question_id)).is_public
-        if not await self._repo.delete(question_id):
+        question = await self._owned(author_id, question_id)
+        was_public = question.is_public
+        used = await self._session.scalar(
+            select(RoomRound.id).where(RoomRound.question_id == question_id).limit(1)
+        )
+        if used is not None:
+            question.deleted_at = func.now()
+            question.is_public = False
+            quizzes = await self._session.scalars(
+                delete(QuizQuestion)
+                .where(QuizQuestion.question_id == question_id)
+                .returning(QuizQuestion.quiz_id)
+            )
+            invalidate_after_commit(
+                self._session,
+                self._cache,
+                cache_keys.user_quizzes(author_id),
+                *(cache_keys.quiz(quiz_id) for quiz_id in quizzes),
+            )
+        elif not await self._repo.delete(question_id):
             raise AppError(
                 "QUESTION_IN_USE",
                 "Question is used in a quiz; remove it from the quiz first",

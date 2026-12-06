@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useSession } from '../stores/session'
 import { callsTo, json, mockApi, USER } from '../test/mockApi'
-import { CentrifugeProvider, useCentrifuge } from './centrifuge'
+import { CentrifugeProvider } from './centrifuge'
+import { useCentrifuge } from './centrifugeContext'
 
 vi.mock('centrifuge', () => ({
   Centrifuge: vi.fn(function (this: Record<string, unknown>) {

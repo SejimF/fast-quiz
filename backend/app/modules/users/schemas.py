@@ -23,3 +23,11 @@ class UserCredentials(BaseModel):
 
     id: UUID
     password_hash: str
+
+
+class UserSearchResult(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    username: str
+    display_name: str

@@ -34,6 +34,7 @@ class Room(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     countdown_starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_action_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     event_seq: Mapped[int] = mapped_column(server_default="0")
 
 
@@ -49,7 +50,9 @@ class RoomInvite(Base):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     invited_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     status: Mapped[InviteStatus] = mapped_column(
-        ENUM(InviteStatus, name="invite_status", values_callable=lambda enum: [e.value for e in enum]),
+        ENUM(
+            InviteStatus, name="invite_status", values_callable=lambda enum: [e.value for e in enum]
+        ),
         server_default="pending",
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -58,7 +61,9 @@ class RoomInvite(Base):
 class RoomPlayer(Base):
     __tablename__ = "room_players"
 
-    room_id: Mapped[UUID] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True)
+    room_id: Mapped[UUID] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
+    )
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )

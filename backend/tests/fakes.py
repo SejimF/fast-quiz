@@ -16,6 +16,7 @@ class RecordingCentrifugo:
 
     def __init__(self, *, fail: bool = False) -> None:
         self.fail = fail
+        self.online: set[str] | None = None
         self.published: list[tuple[str, Any]] = []
         self.broadcasts: list[tuple[list[str], Any]] = []
         self.disconnected: list[str] = []
@@ -37,3 +38,7 @@ class RecordingCentrifugo:
     async def disconnect(self, user: str) -> None:
         self._check()
         self.disconnected.append(user)
+
+    async def presence(self, channel: str) -> set[str] | None:
+        self._check()
+        return self.online

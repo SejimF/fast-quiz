@@ -13,6 +13,7 @@ class CentrifugoClient(Protocol):
     async def publish(self, channel: str, data: Any) -> None: ...
     async def broadcast(self, channels: list[str], data: Any) -> None: ...
     async def disconnect(self, user: str) -> None: ...
+    async def presence(self, channel: str) -> set[str] | None: ...
 
 
 class HttpCentrifugoClient:
@@ -48,3 +49,7 @@ class HttpCentrifugoClient:
 
     async def disconnect(self, user: str) -> None:
         await self._call("disconnect", {"user": user})
+
+    async def presence(self, channel: str) -> set[str]:
+        result = await self._call("presence", {"channel": channel})
+        return {entry["user"] for entry in result.get("presence", {}).values() if entry.get("user")}

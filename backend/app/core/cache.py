@@ -57,7 +57,10 @@ class Cache:
         if acquired:
             try:
                 value = await loader()
-                await self._redis.set(key, value.model_dump_json(), ex=ttl)
+                try:
+                    await self._redis.set(key, value.model_dump_json(), ex=ttl)
+                except RedisError:
+                    logger.warning("cache.set_failed", key=key, exc_info=True)
                 return value
             finally:
                 await self._release(lock_key, token)

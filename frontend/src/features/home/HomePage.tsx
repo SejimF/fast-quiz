@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { logout } from '../../api/auth'
 import { createQuiz, listQuizzes } from '../../api/quizzes'
+import { createRoom } from '../../api/rooms'
 import { Button } from '../../components/ui/button'
 import { useSession } from '../../stores/session'
 
@@ -18,6 +19,11 @@ export function HomePage() {
     onSuccess: (quiz) => navigate(`/quizzes/${quiz.id}/edit`),
   })
 
+  const room = useMutation({
+    mutationFn: createRoom,
+    onSuccess: (state) => navigate(`/rooms/${state.id}`),
+  })
+
   async function handleLogout() {
     try {
       await logout()
@@ -28,7 +34,7 @@ export function HomePage() {
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-8 p-8">
-      <header className="flex items-center justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-slate-900">Привет, {user?.display_name}</h1>
         <Link to="/questions" className="underline">
           Мои вопросы
@@ -36,6 +42,7 @@ export function HomePage() {
         <Link to="/library" className="underline">
           Библиотека
         </Link>
+        <Link to="/history" className="underline">История игр</Link>
         <button
           type="button"
           onClick={() => void handleLogout()}
@@ -59,6 +66,7 @@ export function HomePage() {
           </Button>
         </div>
         {create.isError && <p className="text-sm text-red-600">Не удалось создать тест</p>}
+        {room.isError && <p role="alert">Не удалось создать комнату</p>}
         {quizzes.isPending && <p className="text-slate-500">Загрузка…</p>}
         {quizzes.isError && <p className="text-red-600">Не удалось загрузить тесты</p>}
         {quizzes.data?.length === 0 && <p className="text-slate-500">Тестов пока нет</p>}
@@ -66,12 +74,16 @@ export function HomePage() {
           {quizzes.data?.map((quiz) => (
             <li
               key={quiz.id}
-              className="flex items-center justify-between rounded-md border border-slate-200 bg-white p-3"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white p-3"
             >
               <Link to={`/quizzes/${quiz.id}/edit`} className="font-medium underline">
                 {quiz.title}
               </Link>
               <span className="text-sm text-slate-500">Вопросов: {quiz.question_count}</span>
+              <Button type="button" variant="outline" disabled={room.isPending || quiz.question_count === 0}
+                onClick={() => {
+                  room.mutate(quiz.id)
+                }}>Создать комнату</Button>
             </li>
           ))}
         </ul>

@@ -1,6 +1,6 @@
 import type { PublicationContext, SubscribedContext } from 'centrifuge'
 
-import type { RealtimeClient } from './centrifuge'
+import type { RealtimeClient } from './centrifugeContext'
 
 type Listener = (ctx: never) => void
 
